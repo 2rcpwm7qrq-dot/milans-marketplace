@@ -7,13 +7,14 @@ import { cleanQuery } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
-type Params = { category?: string; q?: string; view?: string };
+type Params = { category?: string; q?: string; view?: string; buy?: string };
 
 function href(p: Params) {
   const s = new URLSearchParams();
   if (p.category) s.set("category", p.category);
   if (p.q) s.set("q", p.q);
   if (p.view === "list") s.set("view", "list");
+  if (p.buy === "1") s.set("buy", "1");
   const qs = s.toString();
   return qs ? `/?${qs}` : "/";
 }
@@ -23,6 +24,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Par
   const category = isCategory(sp.category) ? sp.category : undefined;
   const q = cleanQuery(sp.q);
   const view = sp.view === "list" ? "list" : "grid";
+  const buyOnly = sp.buy === "1";
 
   let listings: Listing[] = [];
   let failed = !supabase;
@@ -39,9 +41,18 @@ export default async function Home({ searchParams }: { searchParams: Promise<Par
     const { data, error } = await run(LISTING_COLUMNS);
     failed = !!error;
     listings = await withBuyable((data as unknown as Listing[] | null) ?? []);
+    // Items you can pay for right now come first; "Buy now" shows only those.
+    listings.sort((a, b) => Number(!!b.can_buy && b.status !== "sold") - Number(!!a.can_buy && a.status !== "sold"));
+    if (buyOnly) listings = listings.filter((l) => l.can_buy);
   }
 
-  const heading = q ? `Results for “${q}”` : category ? categoryLabel(category) : "Today's picks";
+  const heading = q
+    ? `Results for “${q}”`
+    : buyOnly
+      ? "Buy now with card"
+      : category
+        ? categoryLabel(category)
+        : "Today's picks";
   const tabs = [{ id: undefined, label: "All" }, ...CATEGORIES];
 
   return (
@@ -49,8 +60,17 @@ export default async function Home({ searchParams }: { searchParams: Promise<Par
       <Header q={q} category={category} view={view} />
       <main className="mx-auto max-w-6xl px-4 sm:px-6">
         <nav aria-label="Categories" className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 pt-4 sm:-mx-6 sm:px-6">
+          <Link
+            href={href({ category, q, view, buy: buyOnly ? undefined : "1" })}
+            aria-current={buyOnly ? "page" : undefined}
+            className={`shrink-0 rounded-full border px-3.5 py-1.5 text-[13.5px] font-medium transition ${
+              buyOnly ? "border-[#635BFF] bg-[#635BFF] text-white" : "border-[#635BFF]/30 bg-card text-[#635BFF] hover:border-[#635BFF]/60"
+            }`}
+          >
+            Buy now
+          </Link>
           {tabs.map((t) => {
-            const active = t.id === category;
+            const active = t.id === category && !buyOnly;
             return (
               <Link
                 key={t.label}

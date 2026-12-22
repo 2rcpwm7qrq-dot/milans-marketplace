@@ -90,7 +90,7 @@ export default async function SuccessPage({
         </span>
         <h1 className="mt-4 text-center text-2xl font-semibold tracking-tight">Payment successful</h1>
         <p className="mt-1 text-center text-[15px] text-muted">
-          {order.buyer_email ? <>A receipt is on its way to {order.buyer_email}.</> : <>Your order is confirmed.</>}
+          Your order is confirmed{order.buyer_email ? <> for {order.buyer_email}</> : null}. The item is now marked Sold.
         </p>
 
         <div className="mt-6 rounded-3xl border border-line bg-card p-4">
@@ -127,7 +127,9 @@ export default async function SuccessPage({
             Keep browsing
           </Link>
         </div>
-        <p className="mt-4 text-center text-[12.5px] text-faint">Test mode: no real money moved.</p>
+        <p className="mt-4 text-center text-[12.5px] text-faint">
+          Stripe test mode: no real money moved, and Stripe doesn&apos;t email receipts for test payments.
+        </p>
       </div>
     </Shell>
   );

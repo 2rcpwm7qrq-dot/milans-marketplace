@@ -4,7 +4,7 @@ import { formatPrice, timeAgo } from "@/lib/format";
 
 function BuyBadge() {
   return (
-    <span className="absolute bottom-2 left-2 rounded-full bg-card/95 px-2.5 py-1 text-[11px] font-semibold text-ink shadow-sm backdrop-blur">
+    <span className="absolute bottom-2 left-2 rounded-full bg-[#635BFF] px-2.5 py-1 text-[11px] font-semibold text-white shadow-sm">
       Buy now
     </span>
   );
@@ -66,6 +66,7 @@ export function ListingRow({ listing, index = 0 }: { listing: Listing; index?: n
           className={`size-full object-cover ${sold ? "opacity-60 grayscale" : ""}`}
         />
         {sold && <SoldBadge />}
+        {!sold && listing.can_buy && <BuyBadge />}
       </div>
       <div className="min-w-0 flex-1 py-0.5">
         <div className="flex items-baseline justify-between gap-3">
