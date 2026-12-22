@@ -2,7 +2,7 @@ import Link from "next/link";
 import Header from "@/components/Header";
 import { GridIcon, ListIcon } from "@/components/icons";
 import { ListingCard, ListingRow } from "@/components/ListingCard";
-import { CATEGORIES, LISTING_COLUMNS, categoryLabel, isCategory, supabase, type Listing } from "@/lib/supabase";
+import { CATEGORIES, LISTING_COLUMNS, categoryLabel, isCategory, supabase, withBuyable, type Listing } from "@/lib/supabase";
 import { cleanQuery } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -36,11 +36,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<Par
       }
       return query;
     };
-    let { data, error } = await run(LISTING_COLUMNS);
-    // Before the payments migration has run, can_buy doesn't exist yet.
-    if (error) ({ data, error } = await run(LISTING_COLUMNS.replace(",can_buy", "")));
+    const { data, error } = await run(LISTING_COLUMNS);
     failed = !!error;
-    listings = (data as unknown as Listing[] | null) ?? [];
+    listings = await withBuyable((data as unknown as Listing[] | null) ?? []);
   }
 
   const heading = q ? `Results for “${q}”` : category ? categoryLabel(category) : "Today's picks";

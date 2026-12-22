@@ -9,9 +9,8 @@ export const supabase: SupabaseClient | null =
 export const PHOTO_BUCKET = "listing-photos";
 
 // Columns visitors may read. Seller email and manage token stay private.
-// can_buy is a computed column (supabase/stripe.sql).
 export const LISTING_COLUMNS =
-  "id,title,description,price,category,location,seller_name,image_url,status,created_at,can_buy";
+  "id,title,description,price,category,location,seller_name,image_url,status,created_at";
 
 export type Listing = {
   id: string;
@@ -47,4 +46,13 @@ export function categoryLabel(id: string) {
 
 export function isCategory(id: string | undefined): id is CategoryId {
   return !!id && CATEGORIES.some((c) => c.id === id);
+}
+
+// Marks which listings can be bought now (seller finished Stripe onboarding).
+// Comes from a Postgres function so the seller's email never reaches the browser.
+export async function withBuyable<T extends { id: string }>(rows: T[]): Promise<(T & { can_buy: boolean })[]> {
+  if (!supabase || rows.length === 0) return rows.map((r) => ({ ...r, can_buy: false }));
+  const { data } = await supabase.rpc("buyable_listing_ids", { p_ids: rows.map((r) => r.id) });
+  const ok = new Set<string>((data as string[] | null) ?? []);
+  return rows.map((r) => ({ ...r, can_buy: ok.has(r.id) }));
 }

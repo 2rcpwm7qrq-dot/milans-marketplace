@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import Header from "@/components/Header";
 import { BackIcon, PinIcon } from "@/components/icons";
-import { LISTING_COLUMNS, categoryLabel, supabase, type Listing } from "@/lib/supabase";
+import { LISTING_COLUMNS, categoryLabel, supabase, withBuyable, type Listing } from "@/lib/supabase";
 import { formatPrice, timeAgo } from "@/lib/format";
 import MessageSeller from "./MessageSeller";
 import CreatedBanner from "./CreatedBanner";
@@ -15,17 +15,10 @@ const UUID = /^[0-9a-f-]{36}$/i;
 
 async function getListing(id: string): Promise<Listing | null> {
   if (!supabase || !UUID.test(id)) return null;
-  const { data, error } = await supabase.from("listings").select(LISTING_COLUMNS).eq("id", id).maybeSingle();
-  if (error) {
-    // Payments not migrated yet: fall back to the Test 3 columns.
-    const { data: plain } = await supabase
-      .from("listings")
-      .select(LISTING_COLUMNS.replace(",can_buy", ""))
-      .eq("id", id)
-      .maybeSingle();
-    return (plain as Listing | null) ?? null;
-  }
-  return (data as Listing | null) ?? null;
+  const { data } = await supabase.from("listings").select(LISTING_COLUMNS).eq("id", id).maybeSingle();
+  if (!data) return null;
+  const [listing] = await withBuyable([data as Listing]);
+  return listing;
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {

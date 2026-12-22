@@ -141,3 +141,15 @@ begin
   insert into private.config (name, value) values (p_name, p_value)
   on conflict (name) do update set value = excluded.value;
 end $$;
+
+-- Which of these listings can be bought now. (A computed column can't be used
+-- because visitors only have column-level SELECT on listings.)
+create or replace function public.buyable_listing_ids(p_ids uuid[])
+returns uuid[]
+language sql stable security definer set search_path = public as $$
+  select coalesce(array_agg(l.id), '{}') from public.listings l
+  join public.sellers s on s.email = l.seller_email and s.charges_enabled
+  where l.id = any(p_ids) and l.status = 'active' and l.price >= 0.5;
+$$;
+revoke all on function public.buyable_listing_ids(uuid[]) from public;
+grant execute on function public.buyable_listing_ids(uuid[]) to anon, authenticated;
