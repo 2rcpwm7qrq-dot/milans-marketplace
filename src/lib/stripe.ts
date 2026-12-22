@@ -5,7 +5,21 @@ import { supabase } from "@/lib/supabase";
 
 const key = process.env.STRIPE_SECRET_KEY;
 
-export const stripe: Stripe | null = key ? new Stripe(key, { appInfo: { name: "Milan's Marketplace" } }) : null;
+// API version pinned explicitly (the webhook endpoints are created on the same one).
+export const STRIPE_API_VERSION = "2026-12-16.endive" as const;
+
+export const stripe: Stripe | null = key
+  ? new Stripe(key, {
+      apiVersion: STRIPE_API_VERSION,
+      maxNetworkRetries: 2, // connection errors are retried with backoff
+      appInfo: { name: "Milan's Marketplace" },
+    })
+  : null;
+
+// Sandbox only: refuse live keys outright.
+if (key && !key.startsWith("sk_test_") && !key.startsWith("rk_test_")) {
+  throw new Error("Only Stripe test (sandbox) keys are allowed in this app.");
+}
 
 // Shared secret between this server and the Supabase functions that write
 // sellers and orders. Never sent to the browser.
@@ -45,18 +59,26 @@ export async function rpc<T = unknown>(fn: string, args: Record<string, unknown>
   return data as T;
 }
 
+// Reads a seller's Accounts v2 status from Stripe and saves it. A seller is
+// ready to be paid only when the recipient configuration's stripe_transfers
+// capability is active (not on reaching return_url, not charges_enabled).
 export async function syncAccount(accountId: string) {
   if (!stripe) return null;
-  const acct = await stripe.accounts.retrieve(accountId);
-  // A seller can be paid once their transfers capability is active.
-  const ready = acct.capabilities?.transfers === "active";
+  const acct = await stripe.v2.core.accounts.retrieve(accountId, {
+    include: ["configuration.recipient", "requirements"],
+  });
+  const transfers = acct.configuration?.recipient?.capabilities?.stripe_balance?.stripe_transfers?.status;
+  const payouts = acct.configuration?.recipient?.capabilities?.stripe_balance?.payouts?.status;
+  const due = (acct.requirements?.entries ?? []).filter(
+    (e) => e.minimum_deadline?.status === "currently_due" || e.minimum_deadline?.status === "past_due",
+  );
   await rpc("sync_seller", {
     p_account: acct.id,
-    p_charges: ready,
-    p_payouts: !!acct.payouts_enabled,
-    p_details: !!acct.details_submitted,
+    p_charges: transfers === "active",
+    p_payouts: payouts === "active",
+    p_details: due.length === 0,
   });
-  return acct;
+  return { id: acct.id, transfers, payouts, due: due.length };
 }
 
 // Marks the order paid and the listing sold, from a Checkout Session Stripe
@@ -73,7 +95,7 @@ export async function completeFromSession(session: Stripe.Checkout.Session) {
   });
 }
 
-// Webhook signing secrets. Set STRIPE_WEBHOOK_SECRET by hand, or let
+// Webhook signing secrets. Set STRIPE_WEBHOOK_SECRET (comma-separated) by hand, or let
 // /api/stripe/setup register the endpoints and keep their secrets in Supabase
 // (private schema, server-only), so nobody has to copy them.
 export async function webhookSecrets(): Promise<string[]> {

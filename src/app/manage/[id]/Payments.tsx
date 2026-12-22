@@ -1,4 +1,4 @@
-import { connectStripe, openStripeDashboard, sellerPayments } from "@/app/payments";
+import { connectStripe, openStripeDashboard, refundOrder, sellerPayments } from "@/app/payments";
 import { CheckIcon } from "@/components/icons";
 import SubmitButton from "./SubmitButton";
 
@@ -56,7 +56,8 @@ export default async function Payments({ id, token }: { id: string; token: strin
     );
   }
 
-  const earned = seller.orders.reduce((n, o) => n + o.amount_total - o.platform_fee, 0);
+  const kept = seller.orders.filter((o) => o.status === "paid");
+  const earned = kept.reduce((n, o) => n + o.amount_total - o.platform_fee, 0);
   const currency = seller.orders[0]?.currency ?? "usd";
   return (
     <section className="rise mb-6 rounded-3xl border border-line bg-card p-5">
@@ -84,7 +85,7 @@ export default async function Payments({ id, token }: { id: string; token: strin
       <dl className="mt-4 grid grid-cols-2 gap-3">
         <div className="rounded-2xl bg-paper px-4 py-3">
           <dt className="text-[12px] text-faint">Sales</dt>
-          <dd className="text-[18px] font-semibold">{seller.orders.length}</dd>
+          <dd className="text-[18px] font-semibold">{kept.length}</dd>
         </div>
         <div className="rounded-2xl bg-paper px-4 py-3">
           <dt className="text-[12px] text-faint">You earned</dt>
@@ -100,11 +101,27 @@ export default async function Payments({ id, token }: { id: string; token: strin
                 {o.listing_title}
                 <span className="text-faint"> · {o.buyer_name || o.buyer_email || "Buyer"}</span>
               </span>
-              <span className="shrink-0 text-right">
-                <span className="font-medium">{money(o.amount_total - o.platform_fee, o.currency)}</span>
-                <span className="block text-[11.5px] text-faint">
-                  of {money(o.amount_total, o.currency)}, fee {money(o.platform_fee, o.currency)}
+              <span className="flex shrink-0 items-center gap-3 text-right">
+                <span>
+                  <span className={`font-medium ${o.status === "paid" ? "" : "text-faint line-through"}`}>
+                    {money(o.amount_total - o.platform_fee, o.currency)}
+                  </span>
+                  <span className="block text-[11.5px] text-faint">
+                    {o.status === "paid" && <>of {money(o.amount_total, o.currency)}, fee {money(o.platform_fee, o.currency)}</>}
+                    {o.status === "refund_pending" && "Refund on its way"}
+                    {o.status === "refunded" && "Refunded to buyer"}
+                    {o.status === "disputed" && "Buyer disputed this payment"}
+                  </span>
                 </span>
+                {o.status === "paid" && (
+                  <form action={refundOrder}>
+                    {hidden}
+                    <input type="hidden" name="order" value={o.id} />
+                    <SubmitButton pendingLabel="…" small className="h-8 border border-line px-3 text-[12px] text-ink hover:border-ink/30">
+                      Refund
+                    </SubmitButton>
+                  </form>
+                )}
               </span>
             </li>
           ))}
