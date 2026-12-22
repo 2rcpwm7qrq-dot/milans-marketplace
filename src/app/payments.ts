@@ -62,12 +62,11 @@ async function onboardingLink(accountId: string, listingId: string, token: strin
     use_case: {
       type: "account_onboarding",
       account_onboarding: {
-        configurations: ["recipient"],
         refresh_url: `${site}/stripe/refresh?${q}`,
         return_url: `${site}/stripe/return?${q}`,
       },
     },
-  } as Parameters<NonNullable<typeof stripe>["v2"]["core"]["accountLinks"]["create"]>[0]);
+  });
   return link.url;
 }
 
