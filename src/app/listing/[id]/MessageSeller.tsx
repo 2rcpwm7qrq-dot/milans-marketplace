@@ -21,7 +21,7 @@ export default function MessageSeller({
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [body, setBody] = useState(`Hi ${sellerName}, is this still available?`);
+  const [body, setBody] = useState(`Hi ${sellerName.split(" ")[0]}, is this still available?`);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState<{ emailed: boolean } | null>(null);
   const [pending, start] = useTransition();
