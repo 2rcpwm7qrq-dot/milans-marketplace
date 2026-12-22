@@ -7,6 +7,7 @@ import { LISTING_COLUMNS, categoryLabel, supabase, type Listing } from "@/lib/su
 import { formatPrice, timeAgo } from "@/lib/format";
 import MessageSeller from "./MessageSeller";
 import CreatedBanner from "./CreatedBanner";
+import BuyNow from "./BuyNow";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +15,16 @@ const UUID = /^[0-9a-f-]{36}$/i;
 
 async function getListing(id: string): Promise<Listing | null> {
   if (!supabase || !UUID.test(id)) return null;
-  const { data } = await supabase.from("listings").select(LISTING_COLUMNS).eq("id", id).maybeSingle();
+  const { data, error } = await supabase.from("listings").select(LISTING_COLUMNS).eq("id", id).maybeSingle();
+  if (error) {
+    // Payments not migrated yet: fall back to the Test 3 columns.
+    const { data: plain } = await supabase
+      .from("listings")
+      .select(LISTING_COLUMNS.replace(",can_buy", ""))
+      .eq("id", id)
+      .maybeSingle();
+    return (plain as Listing | null) ?? null;
+  }
   return (data as Listing | null) ?? null;
 }
 
@@ -28,6 +38,23 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   };
 }
 
+const PAY_NOTICES: Record<string, string> = {
+  cancelled: "Checkout cancelled. You weren't charged.",
+  seller: "This seller can't take card payments yet. Message them instead.",
+  sold: "Someone just bought this item.",
+  free: "Free items can't be bought online. Message the seller instead.",
+  off: "Online payments aren't switched on right now.",
+};
+
+function LockIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
+      <rect x="4" y="11" width="16" height="10" rx="2" />
+      <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+    </svg>
+  );
+}
+
 function initials(name: string) {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "S";
 }
@@ -37,13 +64,15 @@ export default async function ListingPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ created?: string }>;
+  searchParams: Promise<{ created?: string; pay?: string }>;
 }) {
   const { id } = await params;
-  const { created } = await searchParams;
+  const { created, pay } = await searchParams;
   const listing = await getListing(id);
   if (!listing) notFound();
   const sold = listing.status === "sold";
+  const canBuy = !!listing.can_buy && !sold;
+  const notice = pay ? PAY_NOTICES[pay] : undefined;
 
   return (
     <>
@@ -86,8 +115,33 @@ export default async function ListingPage({
               )}
             </p>
 
-            <div className="mt-5">
-              <MessageSeller listingId={listing.id} sellerName={listing.seller_name} title={listing.title} sold={sold} />
+            {notice && !sold && (
+              <p className="mt-4 rounded-2xl border border-line bg-card px-4 py-3 text-[13.5px] text-muted">{notice}</p>
+            )}
+
+            <div className="mt-5 space-y-2.5">
+              {canBuy && <BuyNow listingId={listing.id} label={`Buy Now · ${formatPrice(listing.price)}`} />}
+              <MessageSeller
+                listingId={listing.id}
+                sellerName={listing.seller_name}
+                title={listing.title}
+                sold={sold}
+                secondary={canBuy}
+              />
+              {canBuy ? (
+                <p className="flex items-center justify-center gap-1.5 pt-1 text-[12.5px] text-faint">
+                  <LockIcon className="size-3.5" />
+                  Secure checkout with Stripe · paid straight to the seller
+                </p>
+              ) : (
+                !sold && (
+                  <p className="pt-1 text-center text-[12.5px] text-faint">
+                    {Number(listing.price) > 0
+                      ? `${listing.seller_name.split(" ")[0]} hasn't set up payments yet. Message them to buy.`
+                      : "Free item: message the seller to pick it up."}
+                  </p>
+                )
+              )}
             </div>
 
             <section className="mt-7 border-t border-line pt-6">

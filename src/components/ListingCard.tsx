@@ -2,6 +2,14 @@ import Link from "next/link";
 import { categoryLabel, type Listing } from "@/lib/supabase";
 import { formatPrice, timeAgo } from "@/lib/format";
 
+function BuyBadge() {
+  return (
+    <span className="absolute bottom-2 left-2 rounded-full bg-card/95 px-2.5 py-1 text-[11px] font-semibold text-ink shadow-sm backdrop-blur">
+      Buy now
+    </span>
+  );
+}
+
 function SoldBadge() {
   return (
     <span className="absolute left-2 top-2 rounded-full bg-ink/85 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-paper backdrop-blur">
@@ -27,6 +35,7 @@ export function ListingCard({ listing, index = 0 }: { listing: Listing; index?: 
           className={`size-full object-cover transition duration-500 ease-out group-hover:scale-[1.03] ${sold ? "opacity-60 grayscale" : ""}`}
         />
         {sold && <SoldBadge />}
+        {!sold && listing.can_buy && <BuyBadge />}
       </div>
       <div className="px-0.5 pt-2.5">
         <p className="text-[15px] font-semibold leading-tight">{formatPrice(listing.price)}</p>

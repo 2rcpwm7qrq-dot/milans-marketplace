@@ -27,15 +27,20 @@ export default async function Home({ searchParams }: { searchParams: Promise<Par
   let listings: Listing[] = [];
   let failed = !supabase;
   if (supabase) {
-    let query = supabase.from("listings").select(LISTING_COLUMNS).order("created_at", { ascending: false }).limit(200);
-    if (category) query = query.eq("category", category);
-    if (q) {
-      const like = `%${q}%`;
-      query = query.or(`title.ilike.${like},description.ilike.${like},location.ilike.${like}`);
-    }
-    const { data, error } = await query;
+    const run = (columns: string) => {
+      let query = supabase!.from("listings").select(columns).order("created_at", { ascending: false }).limit(200);
+      if (category) query = query.eq("category", category);
+      if (q) {
+        const like = `%${q}%`;
+        query = query.or(`title.ilike.${like},description.ilike.${like},location.ilike.${like}`);
+      }
+      return query;
+    };
+    let { data, error } = await run(LISTING_COLUMNS);
+    // Before the payments migration has run, can_buy doesn't exist yet.
+    if (error) ({ data, error } = await run(LISTING_COLUMNS.replace(",can_buy", "")));
     failed = !!error;
-    listings = (data as Listing[] | null) ?? [];
+    listings = (data as unknown as Listing[] | null) ?? [];
   }
 
   const heading = q ? `Results for “${q}”` : category ? categoryLabel(category) : "Today's picks";

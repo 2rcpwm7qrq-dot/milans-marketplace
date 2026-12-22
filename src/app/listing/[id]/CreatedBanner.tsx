@@ -23,7 +23,7 @@ export default function CreatedBanner({ id }: { id: string }) {
         </span>
         <div>
           <p className="text-[15px] font-medium">Your listing is live</p>
-          <p className="text-[13.5px] text-muted">Keep your private seller link to read messages, mark it sold or remove it.</p>
+          <p className="text-[13.5px] text-muted">Keep your private seller link to read messages, connect Stripe to get paid, or mark it sold.</p>
         </div>
       </div>
       <div className="flex shrink-0 gap-2">

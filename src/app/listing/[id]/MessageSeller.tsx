@@ -12,11 +12,13 @@ export default function MessageSeller({
   sellerName,
   title,
   sold,
+  secondary = false,
 }: {
   listingId: string;
   sellerName: string;
   title: string;
   sold: boolean;
+  secondary?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
@@ -77,7 +79,9 @@ export default function MessageSeller({
           setSent(null);
           setOpen(true);
         }}
-        className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-ink text-[15px] font-medium text-paper transition hover:bg-ink/85 active:scale-[0.99]"
+        className={`flex h-12 w-full items-center justify-center gap-2 rounded-full text-[15px] font-medium transition active:scale-[0.99] ${
+          secondary ? "border border-line bg-card text-ink hover:border-ink/30" : "bg-ink text-paper hover:bg-ink/85"
+        }`}
       >
         <ChatIcon className="size-[18px]" />
         Message Seller

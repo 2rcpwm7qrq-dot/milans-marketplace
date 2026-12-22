@@ -9,8 +9,9 @@ export const supabase: SupabaseClient | null =
 export const PHOTO_BUCKET = "listing-photos";
 
 // Columns visitors may read. Seller email and manage token stay private.
+// can_buy is a computed column (supabase/stripe.sql).
 export const LISTING_COLUMNS =
-  "id,title,description,price,category,location,seller_name,image_url,status,created_at";
+  "id,title,description,price,category,location,seller_name,image_url,status,created_at,can_buy";
 
 export type Listing = {
   id: string;
@@ -23,6 +24,8 @@ export type Listing = {
   image_url: string;
   status: "active" | "sold";
   created_at: string;
+  // True when the seller finished Stripe onboarding (computed in Supabase).
+  can_buy?: boolean;
 };
 
 export const CATEGORIES = [
